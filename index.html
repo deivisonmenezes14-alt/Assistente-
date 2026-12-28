@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Assistente de Entrada</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-dark: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 32px;
+      line-height: 1.4;
+    }
+
+    /* Aviso sempre visível */
+    .risk-banner {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--amber);
+      color: #0f172a;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 9px 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .badge.ok { color: var(--green); border-color: var(--green); }
+    .badge.stop { color: var(--red); border-color: var(--red); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .label-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+    }
+
+    /* Configuração da API */
+    .api-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .api-row input {
+      flex: 1;
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+
+    .api-row button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .api-status {
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Campos de print M1 e M5 */
+    .uploads-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .upload-box {
+      position: relative;
+      background: var(--card-dark);
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+
+    .upload-box.has-img {
+      border-style: solid;
+      border-color: var(--blue);
+      padding: 0;
+    }
+
+    .upload-box input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-box img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .upload-tag {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      z-index: 2;
+    }
+
+    .upload-placeholder {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .upload-placeholder strong {
+      display: block;
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+
+    .btn-clear {
+      margin-top: 10px;
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Mensagem de erro / carregamento */
+    .status-msg {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .status-msg.loading {
+      display: block;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid var(--blue);
+      color: #bfdbfe;
+    }
+
+    .status-msg.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid var(--red);
+      color: #fecaca;
+    }
+
+    /* Resultado da análise */
+    .market-text {
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.95rem;
+      min-height: 68px;
+      color: var(--text);
+    }
+
+    .best-tf-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .best-tf-row span {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .best-tf-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    /* Dois indicadores grandes: COMPRA / VENDA */
+    .signals-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .signal-light {
+      border-radius: 14px;
+      padding: 22px 10px;
+      text-align: center;
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      border: 2px solid var(--border);
+      background: #111827;
+      color: #475569;
+      transition: all 0.2s ease;
+    }
+
+    .signal-light.buy.active {
+      background: var(--green);
+      border-color: #86efac;
+      color: #052e16;
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.55);
+    }
+
+    .signal-light.sell.active {
+      background: var(--red);
+      border-color: #fca5a5;
+      color: #450a0a;
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.55);
+    }
+
+    /* Contador do dia */
+    .counter-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .counter-box {
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .counter-box .num {
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .counter-box .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    .result-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-big {
+      border: none;
+      border-radius: 12px;
+      padding: 16px 10px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-big:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-win { background: var(--green); color: #052e16; }
+    .btn-loss { background: var(--red); color: #450a0a; }
+
+    .stop-alert {
+      display: none;
+      margin-top: 10px;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid var(--red);
+      color: #fecaca;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .btn-reset-day {
+      margin-top: 10px;
+      width: 100%;
+      background: #334155;
+      color: var(--text);
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="risk-banner">
+    Nada é 100% garantido. Pode haver perda do valor investido.
+  </div>
+
+  <div class="container">
+    <noscript><div class="card">Este visualizador não executa o programa. Abra no Chrome ou no Safari.</div></noscript>
+    <header>
+      <h1>Assistente de Entrada</h1>
+      <span id="dayBadge" class="badge ok">LIBERADO</span>
+    </header>
+
+    <!-- Chave da API (salva no localStorage) -->
+    <div class="card">
+      <div class="label-title">Chave da API do Gemini</div>
+      <div class="api-row">
+        <input id="apiKeyInput" type="password" placeholder="Cole sua chave AIza..." autocomplete="off" />
+        <button id="btnSaveKey" type="button">Salvar</button>
+      </div>
+      <div id="apiStatus" class="api-status">A chave fica salva apenas neste navegador.</div>
+    </div>
+
+    <!-- 1. Envio dos prints M1 e M5 -->
+    <div class="card">
+      <div class="label-title">1. Envie os dois gráficos</div>
+      <div class="uploads-grid">
+        <label class="upload-box" id="boxM1">
+          <span class="upload-tag">Print M1</span>
+          <input type="file" id="inputM1" accept="image/*" />
+          <div class="upload-placeholder" id="phM1">
+            <strong>Toque aqui</strong>
+            Enviar imagem M1
+          </div>
+          <img id="previewM1" style="display:none;" alt="Print M1" />
+        </label>
+
+        <label class="upload-box" id="boxM5">
+          <span class="upload-tag">Print M5</span>
+          <input type="file" id="inputM5" accept="image/*" />
+          <div class="upload-placeholder" id="phM5">
+            <strong>Toque aqui</strong>
+            Enviar imagem M5
+          </div>
+          <img id="previewM5" style="display:none;" alt="Print M5" />
+        </label>
+      </div>
+
+      <div id="statusMsg" class="status-msg"></div>
+      <button id="btnClearImgs" class="btn-clear" type="button">Limpar prints para nova análise</button>
+    </div>
+
+    <!-- 2. Resultado da análise -->
+    <div class="card">
+      <div class="label-title">2. O que achei do mercado</div>
+      <div id="marketText" class="market-text">Envie os prints M1 e M5 para iniciar a análise.</div>
+      <input type="hidden" id="newsPair" />
+      <div class="market-text" id="newsText" style="margin-top:10px;white-space:pre-line">📰 Notícias: aguardando os prints.</div>
+
+      <div class="best-tf-row">
+        <span>Melhor tempo:</span>
+        <strong id="bestTfValue" class="best-tf-value">NENHUM</strong>
+      </div>
+
+      <div class="signals-grid">
+        <div id="lightBuy" class="signal-light buy">COMPRA</div>
+        <div id="lightSell" class="signal-light sell">VENDA</div>
+      </div>
+    </div>
+
+    <!-- 3. Contador do dia -->
+    <div class="card">
+      <div class="label-title">Controle do Dia (máx. 3 perdas ou 5 operações)</div>
+      <div class="counter-grid">
+        <div class="counter-box">
+          <div id="cntWins" class="num pos">0</div>
+          <div class="lbl">Ganhos</div>
+        </div>
+        <div class="counter-box">
+          <div id="cntLosses" class="num neg">0</div>
+          <div class="lbl">Perdas</div>
+        </div>
+        <div class="counter-box">
+          <div id="cntTotal" class="num">0/5</div>
+          <div class="lbl">Operações</div>
+        </div>
+      </div>
+
+      <div class="result-btns">
+        <button id="btnWin" class="btn-big btn-win" type="button">Ganhei</button>
+        <button id="btnLoss" class="btn-big btn-loss" type="button">Perdi</button>
+      </div>
+
+      <div id="histText" class="api-status"></div>
+      <div id="stopAlert" class="stop-alert"></div>
+      <button id="btnResetDay" class="btn-reset-day" type="button">Zerar contador do dia</button>
+    </div>
+  </div>
+
+  <script>
+    // Se o modelo estiver sobrecarregado, tenta os reservas
+    async function geminiFetch(url, options) {
+      let resp;
+      for (const model of ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash"]) {
+        resp = await fetch(String(url).replace(/models\/[^:]+:/, "models/" + model + ":"), options);
+        if (![404, 429, 500, 503].includes(resp.status)) break;
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      return resp;
+    }
+  </script>
+  <script>
+    const KEY_STORAGE = "assistente_entrada_gemini_key";
+    const STATS_STORAGE = "assistente_entrada_stats";
+
+    const store = {
+      get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); return true; } catch (_) { return false; } },
+      remove(k) { try { localStorage.removeItem(k); } catch (_) {} }
+    };
+
+    const el = {
+      apiKeyInput: document.getElementById("apiKeyInput"),
+      btnSaveKey: document.getElementById("btnSaveKey"),
+      apiStatus: document.getElementById("apiStatus"),
+      inputM1: document.getElementById("inputM1"),
+      inputM5: document.getElementById("inputM5"),
+      boxM1: document.getElementById("boxM1"),
+      boxM5: document.getElementById("boxM5"),
+      phM1: document.getElementById("phM1"),
+      phM5: document.getElementById("phM5"),
+      previewM1: document.getElementById("previewM1"),
+      previewM5: document.getElementById("previewM5"),
+      btnClearImgs: document.getElementById("btnClearImgs"),
+      statusMsg: document.getElementById("statusMsg"),
+      marketText: document.getElementById("marketText"),
+      bestTfValue: document.getElementById("bestTfValue"),
+      lightBuy: document.getElementById("lightBuy"),
+      lightSell: document.getElementById("lightSell"),
+      cntWins: document.getElementById("cntWins"),
+      cntLosses: document.getElementById("cntLosses"),
+      cntTotal: document.getElementById("cntTotal"),
+      btnWin: document.getElementById("btnWin"),
+      btnLoss: document.getElementById("btnLoss"),
+      stopAlert: document.getElementById("stopAlert"),
+      btnResetDay: document.getElementById("btnResetDay"),
+      dayBadge: document.getElementById("dayBadge"),
+    };
+
+    let imgM1 = null; // { base64, mimeType }
+    let imgM5 = null;
+    let analyzing = false;
+
+    const todayStr = () => new Date().toLocaleDateString("en-CA");
+    const HIST = "assistente_entrada_historico";
+    let version = 0, lastSignal = null, expireTimer = null;
+    let hist = { g: 0, p: 0 };
+    try { hist = JSON.parse(store.get(HIST)) || hist; } catch (_) {}
+
+    function loadStats() {
+      try {
+        const raw = store.get(STATS_STORAGE);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data.date === todayStr()) return data;
+        }
+      } catch (_) {}
+      return { date: todayStr(), wins: 0, losses: 0 };
+    }
+
+    function saveStats(stats) {
+      store.set(STATS_STORAGE, JSON.stringify(stats));
+    }
+
+    let stats = loadStats();
+
+    function isDayBlocked() {
+      return stats.losses >= 3 || (stats.wins + stats.losses) >= 5;
+    }
+
+    // Ganhei/Perdi entra no placar só se houve sinal analisado (1 vez por sinal)
+    let pending = false;
+    function record(key) {
+      if (pending) { hist[key]++; pending = false; store.set(HIST, JSON.stringify(hist)); }
+    }
+
+    function updateStatsUI() {
+      const n = hist.g + hist.p;
+      document.getElementById("histText").textContent = n
+        ? `Acerto dos sinais: ${(100 * hist.g / n).toFixed(1)}% em ${n} registro(s)`
+        : "Acerto dos sinais: sem registros ainda";
+      const total = stats.wins + stats.losses;
+      el.cntWins.textContent = stats.wins;
+      el.cntLosses.textContent = stats.losses;
+      el.cntTotal.textContent = `${total}/5`;
+
+      const blocked = isDayBlocked();
+      el.btnWin.disabled = blocked;
+      el.btnLoss.disabled = blocked;
+
+      if (blocked) {
+        version++; analyzing = false; hideStatus();
+        setSignals("NAO_ENTRAR", "NENHUM", "Limite do dia atingido.");
+        const reason = stats.losses >= 3
+          ? "Limite de 3 perdas atingido. Pare por hoje!"
+          : "Limite de 5 operações no dia atingido. Pare por hoje!";
+        el.stopAlert.textContent = reason;
+        el.stopAlert.style.display = "block";
+        el.dayBadge.textContent = "PARAR HOJE";
+        el.dayBadge.className = "badge stop";
+      } else {
+        el.stopAlert.style.display = "none";
+        el.dayBadge.textContent = "LIBERADO";
+        el.dayBadge.className = "badge ok";
+      }
+    }
+
+    function setSignals(sinal, melhorTempo, resumo) {
+      clearTimeout(expireTimer);
+      lastSignal = sinal === "NAO_ENTRAR" ? null : sinal;
+      if (lastSignal) expireTimer = setTimeout(() =>
+        setSignals("NAO_ENTRAR", "NENHUM", "Sinal vencido. Envie prints novos."), 60000);
+      el.marketText.textContent = resumo;
+      el.bestTfValue.textContent = melhorTempo;
+      el.lightBuy.classList.toggle("active", sinal === "COMPRA");
+      el.lightSell.classList.toggle("active", sinal === "VENDA");
+    }
+
+    function showStatus(text, type) {
+      el.statusMsg.textContent = text;
+      el.statusMsg.className = "status-msg " + type;
+    }
+
+    function hideStatus() {
+      el.statusMsg.style.display = "";
+      el.statusMsg.className = "status-msg";
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result);
+          const base64 = result.split(",")[1];
+          resolve({ base64, mimeType: file.type || "image/jpeg", dataUrl: result });
+        };
+        reader.onerror = () => reject(new Error("Erro ao ler o arquivo de imagem."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFile(slot, file) {
+      if (!file) return;
+      version++; analyzing = false;
+      setSignals("NAO_ENTRAR", "NENHUM", "Aguardando análise...");
+      hideStatus();
+      try {
+        const converted = await fileToBase64(file);
+        if (slot === "M1") {
+          imgM1 = converted;
+          el.previewM1.src = converted.dataUrl;
+          el.previewM1.style.display = "block";
+          el.phM1.style.display = "none";
+          el.boxM1.classList.add("has-img");
+        } else {
+          imgM5 = converted;
+          el.previewM5.src = converted.dataUrl;
+          el.previewM5.style.display = "block";
+          el.phM5.style.display = "none";
+          el.boxM5.classList.add("has-img");
+        }
+
+        if (imgM1 && imgM5) {
+          analyzeImages();
+        }
+      } catch (err) {
+        showStatus(err.message, "error");
+      }
+    }
+
+    async function analyzeImages() {
+      if (analyzing) return;
+
+      const apiKey = (el.apiKeyInput.value || store.get(KEY_STORAGE) || "").trim();
+      if (!apiKey) {
+        showStatus("Cole e salve sua chave da API do Gemini antes de analisar.", "error");
+        return;
+      }
+
+      if (isDayBlocked()) {
+        showStatus("Limite do dia atingido. Não faça novas entradas hoje.", "error");
+        return;
+      }
+
+      analyzing = true;
+      const myVersion = ++version;
+      setSignals("NAO_ENTRAR", "NENHUM", "Analisando os gráficos M1 e M5...");
+      showStatus("Lendo imagens com a API do Gemini...", "loading");
+
+      const promptText = [
+        "Você analisa prints de gráficos de velas. A primeira imagem deve ser M1 e a segunda M5 do MESMO ativo.",
+        "Operação considerada: expiração de 5 minutos. O M5 manda; o M1 só confirma.",
+        "Use apenas o que está visível. Não invente nada e não dê porcentagem de certeza.",
+        "Responda NAO_ENTRAR se QUALQUER item falhar:",
+        "1. Imagens legíveis, do mesmo ativo, com os tempos M1 e M5 corretos.",
+        "2. M5 com tendência clara (topos e fundos na mesma direção), sem lateralidade.",
+        "3. Médias de 9 e 21 visíveis no M5, separadas e inclinadas a favor da tendência.",
+        "4. Sem suporte ou resistência próximos contra a entrada no M5.",
+        "5. Última vela fechada do M5 a favor, sem pavio longo contrário e sem movimento já esticado.",
+        "6. M1 sem sinal de reversão contra o M5.",
+        "COMPRA ou VENDA somente se todos os itens passarem.",
+        "resumo: no máximo 3 frases curtas em português, dizendo o que decidiu.",
+        "Responda APENAS em JSON:",
+        '{"sinal":"COMPRA"|"VENDA"|"NAO_ENTRAR","melhor_tempo":"M5"|"NENHUM","resumo":"...","par":"EUR/USD"}',
+        "par: o nome do ativo escrito nos prints; deixe vazio se não der para ler."
+      ].join("\n");
+
+      const payload = {
+        contents: [
+          {
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: imgM1.mimeType, data: imgM1.base64 } },
+              { inline_data: { mime_type: imgM5.mimeType, data: imgM5.base64 } }
+            ]
+          }
+        ],
+        generationConfig: {
+          thinkingConfig: { thinkingLevel: "medium" },
+          responseMimeType: "application/json"
+        }
+      };
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await geminiFetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await resp.json();
+        if (myVersion !== version) return;
+
+        if (!resp.ok) {
+          const msg = data?.error?.message || `Erro HTTP ${resp.status}`;
+          throw new Error(`Falha na API do Gemini: ${msg}`);
+        }
+
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error("A API respondeu sem texto de análise.");
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error("Não foi possível interpretar a resposta JSON da API: " + rawText);
+        }
+
+        const par = String(parsed.par || "").trim();
+        newsRun++; newsBlock = false; clearTimeout(newsTimer);
+        newsPair.value = par;
+        if (par) {
+          showStatus("Vendo as notícias de " + par + "...", "loading");
+          await checkNews();
+          if (myVersion !== version) return;
+        } else {
+          newsText.textContent = "🟡 Não li o par. Envie prints mostrando o nome do ativo.";
+        }
+
+        const sinal = !newsBlock && (parsed.sinal === "COMPRA" || parsed.sinal === "VENDA") ? parsed.sinal : "NAO_ENTRAR";
+        const melhorTempo = (sinal !== "NAO_ENTRAR" && (parsed.melhor_tempo === "M1" || parsed.melhor_tempo === "M5"))
+          ? parsed.melhor_tempo
+          : "NENHUM";
+        const resumo = newsBlock ? "Notícia forte: não entre." : String(parsed.resumo || "Análise concluída sem detalhes suficientes.").trim();
+
+        setSignals(sinal, melhorTempo, resumo);
+        pending = sinal !== "NAO_ENTRAR";
+        hideStatus();
+      } catch (err) {
+        if (myVersion !== version) return;
+        setSignals("NAO_ENTRAR", "NENHUM", "Não foi possível concluir a análise.");
+        showStatus(err.message || "Erro desconhecido ao consultar a API.", "error");
+      } finally {
+        if (myVersion === version) analyzing = false;
+      }
+    }
+
+    function clearImages() {
+      newsRun++; newsBlock = false; clearTimeout(newsTimer);
+      newsText.textContent = "📰 Notícias: aguardando os prints.";
+      version++; analyzing = false;
+      imgM1 = null;
+      imgM5 = null;
+      el.inputM1.value = "";
+      el.inputM5.value = "";
+      el.previewM1.style.display = "none";
+      el.previewM5.style.display = "none";
+      el.phM1.style.display = "block";
+      el.phM5.style.display = "block";
+      el.boxM1.classList.remove("has-img");
+      el.boxM5.classList.remove("has-img");
+      hideStatus();
+      setSignals("NAO_ENTRAR", "NENHUM", "Envie os prints M1 e M5 para iniciar a análise.");
+    }
+
+    // Eventos da chave da API
+    const savedKey = store.get(KEY_STORAGE) || "";
+    if (savedKey) {
+      el.apiKeyInput.value = savedKey;
+      el.apiStatus.textContent = "Chave carregada do navegador.";
+    }
+
+    el.btnSaveKey.addEventListener("click", () => {
+      const k = el.apiKeyInput.value.trim();
+      if (!k) {
+        store.remove(KEY_STORAGE);
+        el.apiStatus.textContent = "Chave removida.";
+        return;
+      }
+      el.apiStatus.textContent = store.set(KEY_STORAGE, k)
+        ? "Chave salva neste navegador."
+        : "Não deu para salvar, mas a chave vale enquanto a página estiver aberta.";
+      if (imgM1 && imgM5) analyzeImages();
+    });
+
+    // Eventos dos prints
+    el.inputM1.addEventListener("change", (e) => handleFile("M1", e.target.files[0]));
+    el.inputM5.addEventListener("change", (e) => handleFile("M5", e.target.files[0]));
+    el.btnClearImgs.addEventListener("click", clearImages);
+
+    // Eventos do contador do dia
+    el.btnWin.addEventListener("click", () => {
+      if (isDayBlocked()) return;
+      stats.wins++;
+      record("g");
+      saveStats(stats);
+      updateStatsUI();
+    });
+
+    el.btnLoss.addEventListener("click", () => {
+      if (isDayBlocked()) return;
+      stats.losses++;
+      record("p");
+      saveStats(stats);
+      updateStatsUI();
+    });
+
+    el.btnResetDay.addEventListener("click", () => {
+      stats = { date: todayStr(), wins: 0, losses: 0 };
+      saveStats(stats);
+      updateStatsUI();
+    });
+
+    updateStatsUI();
+  </script>
+  <script>
+    let newsBlock = false, newsTimer = null, newsRun = 0;
+    const newsPair = document.getElementById("newsPair");
+    const newsText = document.getElementById("newsText");
+
+    async function checkNews() {
+      const key = (el.apiKeyInput.value || store.get(KEY_STORAGE) || "").trim();
+      const pair = newsPair.value.trim().toUpperCase();
+      if (!key || !pair) { newsText.textContent = "Preencha a chave da API e o par."; return; }
+      const run = ++newsRun;
+      clearTimeout(newsTimer);
+      newsText.textContent = "Procurando notícias...";
+      const prompt = "Agora é " + new Date().toISOString() + " (UTC). Pesquise o calendário econômico e notícias sobre as duas moedas do par " + pair +
+        ". Procure eventos de alto impacto de 1 hora atrás até 1 hora à frente. Não invente. " +
+        "A primeira linha deve ser só uma destas palavras: EVITAR (há evento forte na janela), SEM_ALERTA (conferiu o calendário e não há) ou INCERTO. " +
+        "Depois, no máximo 3 frases curtas em português com os eventos e horários de Brasília.";
+      try {
+        const resp = await geminiFetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(key), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] })
+        });
+        const data = await resp.json();
+        if (run !== newsRun) return;
+        if (!resp.ok) throw new Error(data?.error?.message || "Erro " + resp.status);
+        const c = data?.candidates?.[0];
+        const lines = (c?.content?.parts || []).map(p => p.text || "").join("").trim().split("\n");
+        const first = lines.shift().replace(/[*\s.]/g, "");
+        const sources = (c?.groundingMetadata?.groundingChunks || []).map(g => g.web?.title).filter(Boolean);
+        const status = !sources.length ? "INCERTO" : ["EVITAR", "SEM_ALERTA"].includes(first) ? first : "INCERTO";
+        const title = {
+          EVITAR: "🔴 Evite operar agora",
+          SEM_ALERTA: "🟢 Nenhum alerta encontrado (não garante mercado bom)",
+          INCERTO: "🟡 Não deu para confirmar. Confira um calendário econômico"
+        }[status];
+        newsText.textContent = title + "\n" + lines.join("\n").trim() +
+          (sources.length ? "\nFontes: " + [...new Set(sources)].slice(0, 3).join(", ") : "");
+        newsBlock = status === "EVITAR";
+        if (newsBlock) {
+          pending = false;
+          setSignals("NAO_ENTRAR", "NENHUM", "Notícia forte: não entre.");
+        }
+        newsTimer = setTimeout(() => {
+          newsBlock = false;
+          newsText.textContent = "📰 Notícias vencidas. Envie prints novos.";
+        }, 15 * 60000);
+      } catch (err) {
+        if (run !== newsRun) return;
+        newsText.textContent = "🟡 Falha ao buscar notícias: " + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
