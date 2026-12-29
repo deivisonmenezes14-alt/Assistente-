@@ -442,7 +442,7 @@
       <div class="label-title">2. O que achei do mercado</div>
       <div id="marketText" class="market-text">Envie os prints M1 e M5 para iniciar a análise.</div>
       <input type="hidden" id="newsPair" />
-      <div class="market-text" id="newsText" style="margin-top:10px;white-space:pre-line">📰 Notícias: aguardando os prints.</div>
+      <div class="market-text" id="newsText" style="display:none;margin-top:10px;white-space:pre-line">📰 Notícias: aguardando os prints.</div>
 
       <div class="best-tf-row">
         <span>Melhor tempo:</span>
@@ -567,8 +567,23 @@
 
     // Ganhei/Perdi entra no placar só se houve sinal analisado (1 vez por sinal)
     let pending = false;
+    let lastForca = "fraco";
+    // Horários de maior movimento (Brasília, fim de dezembro)
+    function bestTime(par) {
+      if (/OTC/i.test(par)) return "OTC: preço da própria plataforma, não há horário confiável.";
+      const h = { EUR: [5, 14], GBP: [5, 14], CHF: [5, 14], USD: [10, 19], CAD: [10, 19], JPY: [21, 6], AUD: [18, 3], NZD: [17, 2] };
+      const m = (par.toUpperCase().match(/[A-Z]{3}/g) || []).slice(0, 2);
+      if (m.length < 2 || !m.every(c => h[c])) return "Sem horário de referência para este ativo.";
+      const horas = c => { const [a, b] = h[c]; return Array.from({ length: (b - a + 24) % 24 }, (_, i) => (a + i) % 24); };
+      const comuns = horas(m[0]).filter(x => horas(m[1]).includes(x));
+      const faixa = c => h[c][0] + "h às " + h[c][1] + "h";
+      const texto = comuns.length
+        ? comuns[0] + "h às " + (comuns[comuns.length - 1] + 1) % 24 + "h"
+        : m[0] + " " + faixa(m[0]) + " ou " + m[1] + " " + faixa(m[1]);
+      return "Mais movimento em " + m.join("/") + ": " + texto + " (Brasília). Movimento não é garantia de acerto.";
+    }
     function record(key) {
-      if (pending) { hist[key]++; pending = false; store.set(HIST, JSON.stringify(hist)); }
+      if (pending) { hist[key]++; hist[lastForca + key] = (hist[lastForca + key] || 0) + 1; pending = false; store.set(HIST, JSON.stringify(hist)); }
     }
 
     function updateStatsUI() {
@@ -576,6 +591,10 @@
       document.getElementById("histText").textContent = n
         ? `Acerto dos sinais: ${(100 * hist.g / n).toFixed(1)}% em ${n} registro(s)`
         : "Acerto dos sinais: sem registros ainda";
+      document.getElementById("histText").textContent += ["forte", "fraco"].map(f => {
+        const g = hist[f + "g"] || 0, t = g + (hist[f + "p"] || 0);
+        return " | " + f + ": " + g + "/" + t;
+      }).join("");
       const total = stats.wins + stats.losses;
       el.cntWins.textContent = stats.wins;
       el.cntLosses.textContent = stats.losses;
@@ -688,17 +707,14 @@
         "Você analisa prints de gráficos de velas. A primeira imagem deve ser M1 e a segunda M5 do MESMO ativo.",
         "Operação considerada: expiração de 5 minutos. O M5 manda; o M1 só confirma.",
         "Use apenas o que está visível. Não invente nada e não dê porcentagem de certeza.",
-        "Responda NAO_ENTRAR se QUALQUER item falhar:",
-        "1. Imagens legíveis, do mesmo ativo, com os tempos M1 e M5 corretos.",
-        "2. M5 com tendência clara (topos e fundos na mesma direção), sem lateralidade.",
-        "3. Médias de 9 e 21 visíveis no M5, separadas e inclinadas a favor da tendência.",
-        "4. Sem suporte ou resistência próximos contra a entrada no M5.",
-        "5. Última vela fechada do M5 a favor, sem pavio longo contrário e sem movimento já esticado.",
-        "6. M1 sem sinal de reversão contra o M5.",
-        "COMPRA ou VENDA somente se todos os itens passarem.",
+        "Responda NAO_ENTRAR somente se as imagens forem ilegíveis, de ativos diferentes ou com tempos errados.",
+        "Caso contrário escolha COMPRA ou VENDA, a direção mais provável pelo M5.",
+        "forca: FORTE somente se TODOS passarem: tendência clara no M5; sem suporte ou resistência próximos contra; última vela fechada a favor sem pavio contrário nem movimento esticado; M1 sem reversão.",
+        "Se qualquer item falhar, forca: FRACA.",
+        "riscos: uma frase curta sobre o risco que a última vela e o gráfico mostram contra a entrada.",
         "resumo: no máximo 3 frases curtas em português, dizendo o que decidiu.",
         "Responda APENAS em JSON:",
-        '{"sinal":"COMPRA"|"VENDA"|"NAO_ENTRAR","melhor_tempo":"M5"|"NENHUM","resumo":"...","par":"EUR/USD"}',
+        '{"sinal":"COMPRA"|"VENDA"|"NAO_ENTRAR","melhor_tempo":"M5"|"NENHUM","resumo":"...","par":"EUR/USD","forca":"FORTE"|"FRACA","riscos":"..."}',
         "par: o nome do ativo escrito nos prints; deixe vazio se não der para ler."
       ].join("\n");
 
@@ -750,7 +766,7 @@
         newsRun++; newsBlock = false; clearTimeout(newsTimer);
         newsPair.value = par;
         if (par) {
-          showStatus("Vendo as notícias de " + par + "...", "loading");
+          showStatus("Finalizando a análise...", "loading");
           await checkNews();
           if (myVersion !== version) return;
         } else {
@@ -763,7 +779,12 @@
           : "NENHUM";
         const resumo = newsBlock ? "Notícia forte: não entre." : String(parsed.resumo || "Análise concluída sem detalhes suficientes.").trim();
 
-        setSignals(sinal, melhorTempo, resumo);
+        lastForca = parsed.forca === "FORTE" ? "forte" : "fraco";
+        const aviso = sinal === "NAO_ENTRAR" ? "" :
+          (lastForca === "forte" ? "\n\n🟢 SINAL FORTE (ainda pode perder)" : "\n\n🟠 SINAL FRACO: quase cara ou coroa. Só na demo") +
+          "\n⚠️ Risco: " + String(parsed.riscos || "o preço pode virar na próxima vela.") + " Se errar, perde toda a entrada.";
+        el.marketText.style.whiteSpace = "pre-line";
+        setSignals(sinal, melhorTempo, resumo + aviso + "\n\n🕒 " + bestTime(par));
         pending = sinal !== "NAO_ENTRAR";
         hideStatus();
       } catch (err) {
