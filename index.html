@@ -568,6 +568,14 @@
     // Ganhei/Perdi entra no placar só se houve sinal analisado (1 vez por sinal)
     let pending = false;
     let lastForca = "fraco";
+    // Vela M5: as velas abrem em minutos múltiplos de 5
+    function candleAdvice(now = new Date()) {
+      const passou = (now.getMinutes() % 5) * 60 + now.getSeconds();
+      if (passou <= 60) return "⏱️ Vela nascendo: se for entrar, é AGORA nesta vela.";
+      const prox = new Date(now.getTime() + (300 - passou) * 1000);
+      const hora = prox.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      return "⏱️ NÃO entre nesta vela. Espere a próxima (" + hora + ") e envie prints novos.";
+    }
     // Horários de maior movimento (Brasília, fim de dezembro)
     function bestTime(par) {
       if (/OTC/i.test(par)) return "OTC: preço da própria plataforma, não há horário confiável.";
@@ -781,7 +789,8 @@
 
         lastForca = parsed.forca === "FORTE" ? "forte" : "fraco";
         const aviso = sinal === "NAO_ENTRAR" ? "" :
-          (lastForca === "forte" ? "\n\n🟢 SINAL FORTE (ainda pode perder)" : "\n\n🟠 SINAL FRACO: quase cara ou coroa. Só na demo") +
+          "DIREÇÃO: " + (sinal === "COMPRA" ? "COMPRA (para cima) ⬆️" : "VENDA (para baixo) ⬇️") + "\n" + candleAdvice() + "\n" +
+          (lastForca === "forte" ? "\n\n⭐ SINAL FORTE (ainda pode perder)" : "\n\n❔ SINAL FRACO: quase cara ou coroa. Só na demo") +
           "\n⚠️ Risco: " + String(parsed.riscos || "o preço pode virar na próxima vela.") + " Se errar, perde toda a entrada.";
         el.marketText.style.whiteSpace = "pre-line";
         setSignals(sinal, melhorTempo, resumo + aviso + "\n\n🕒 " + bestTime(par));
