@@ -129,7 +129,7 @@
       color: var(--muted);
     }
 
-    /* Campos de print M1 e M5 */
+    /* Campos de print 5s e M5 */
     .uploads-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -408,18 +408,18 @@
       <div id="apiStatus" class="api-status">A chave fica salva apenas neste navegador.</div>
     </div>
 
-    <!-- 1. Envio dos prints M1 e M5 -->
+    <!-- 1. Envio dos prints 5s e M5 -->
     <div class="card">
       <div class="label-title">1. Envie os dois gráficos</div>
       <div class="uploads-grid">
         <label class="upload-box" id="boxM1">
-          <span class="upload-tag">Print M1</span>
+          <span class="upload-tag">Print 5s</span>
           <input type="file" id="inputM1" accept="image/*" />
           <div class="upload-placeholder" id="phM1">
             <strong>Toque aqui</strong>
-            Enviar imagem M1
+            Enviar imagem 5s
           </div>
-          <img id="previewM1" style="display:none;" alt="Print M1" />
+          <img id="previewM1" style="display:none;" alt="Print 5s" />
         </label>
 
         <label class="upload-box" id="boxM5">
@@ -440,7 +440,7 @@
     <!-- 2. Resultado da análise -->
     <div class="card">
       <div class="label-title">2. O que achei do mercado</div>
-      <div id="marketText" class="market-text">Envie os prints M1 e M5 para iniciar a análise.</div>
+      <div id="marketText" class="market-text">Envie os prints 5s e M5 para iniciar a análise.</div>
       <input type="hidden" id="newsPair" />
       <div class="market-text" id="newsText" style="display:none;margin-top:10px;white-space:pre-line">📰 Notícias: aguardando os prints.</div>
 
@@ -708,18 +708,19 @@
 
       analyzing = true;
       const myVersion = ++version;
-      setSignals("NAO_ENTRAR", "NENHUM", "Analisando os gráficos M1 e M5...");
+      setSignals("NAO_ENTRAR", "NENHUM", "Analisando os gráficos 5s e M5...");
       showStatus("Lendo imagens com a API do Gemini...", "loading");
 
       const promptText = [
-        "Você analisa prints de gráficos de velas. A primeira imagem deve ser M1 e a segunda M5 do MESMO ativo.",
-        "Operação considerada: expiração de 5 minutos. O M5 manda; o M1 só confirma.",
+        "Você analisa prints de gráficos de velas. A primeira imagem deve ser 5s e a segunda M5 do MESMO ativo.",
+        "Operação considerada: expiração de 5 minutos. O M5 define a tendência. No 5s, observe como a última vela se formou: força, perda de força, rejeição (pavio), virada ou salto brusco. O sinal é sempre para 5 minutos.",
         "Use apenas o que está visível. Não invente nada e não dê porcentagem de certeza.",
         "Responda NAO_ENTRAR somente se as imagens forem ilegíveis, de ativos diferentes ou com tempos errados.",
         "Caso contrário escolha COMPRA ou VENDA, a direção mais provável pelo M5.",
-        "forca: FORTE somente se TODOS passarem: tendência clara no M5; sem suporte ou resistência próximos contra; última vela fechada a favor sem pavio contrário nem movimento esticado; M1 sem reversão.",
+        "forca: FORTE somente se TODOS passarem: tendência clara no M5; sem suporte ou resistência próximos contra; última vela fechada a favor sem pavio contrário nem movimento esticado; 5s mostrando movimento firme na mesma direção, sem rejeição ou virada.",
         "Se qualquer item falhar, forca: FRACA.",
         "riscos: uma frase curta sobre o risco que a última vela e o gráfico mostram contra a entrada.",
+        "No resumo, diga em uma frase o que o 5s mostrou e se confirma o M5.",
         "resumo: no máximo 3 frases curtas em português, dizendo o que decidiu.",
         "Responda APENAS em JSON:",
         '{"sinal":"COMPRA"|"VENDA"|"NAO_ENTRAR","melhor_tempo":"M5"|"NENHUM","resumo":"...","par":"EUR/USD","forca":"FORTE"|"FRACA","riscos":"..."}',
@@ -782,9 +783,7 @@
         }
 
         const sinal = !newsBlock && (parsed.sinal === "COMPRA" || parsed.sinal === "VENDA") ? parsed.sinal : "NAO_ENTRAR";
-        const melhorTempo = (sinal !== "NAO_ENTRAR" && (parsed.melhor_tempo === "M1" || parsed.melhor_tempo === "M5"))
-          ? parsed.melhor_tempo
-          : "NENHUM";
+        const melhorTempo = sinal !== "NAO_ENTRAR" ? "M5" : "NENHUM";
         const resumo = newsBlock ? "Notícia forte: não entre." : String(parsed.resumo || "Análise concluída sem detalhes suficientes.").trim();
 
         lastForca = parsed.forca === "FORTE" ? "forte" : "fraco";
@@ -820,7 +819,7 @@
       el.boxM1.classList.remove("has-img");
       el.boxM5.classList.remove("has-img");
       hideStatus();
-      setSignals("NAO_ENTRAR", "NENHUM", "Envie os prints M1 e M5 para iniciar a análise.");
+      setSignals("NAO_ENTRAR", "NENHUM", "Envie os prints 5s e M5 para iniciar a análise.");
     }
 
     // Eventos da chave da API
