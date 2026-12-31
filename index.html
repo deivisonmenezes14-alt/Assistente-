@@ -394,7 +394,7 @@
   <div class="container">
     <noscript><div class="card">Este visualizador não executa o programa. Abra no Chrome ou no Safari.</div></noscript>
     <header>
-      <h1>Assistente de Entrada</h1>
+      <h1>Assistente de Entrada 4.0</h1>
       <span id="dayBadge" class="badge ok">LIBERADO</span>
     </header>
 
@@ -717,13 +717,16 @@
         "Use apenas o que está visível. Não invente nada e não dê porcentagem de certeza.",
         "Responda NAO_ENTRAR somente se as imagens forem ilegíveis, de ativos diferentes ou com tempos errados.",
         "Caso contrário escolha COMPRA ou VENDA, a direção mais provável pelo M5.",
-        "forca: FORTE somente se TODOS passarem: tendência clara no M5; sem suporte ou resistência próximos contra; última vela fechada a favor sem pavio contrário nem movimento esticado; 5s mostrando movimento firme na mesma direção, sem rejeição ou virada.",
+        "forca: FORTE somente se TODOS passarem: tendência clara no M5; última vela fechada a favor sem pavio contrário nem movimento esticado; 5s mostrando movimento firme na mesma direção, sem rejeição ou virada.",
         "Se qualquer item falhar, forca: FRACA.",
         "riscos: uma frase curta sobre o risco que a última vela e o gráfico mostram contra a entrada.",
+        "Primeiro analise o preço normalmente (tendência, velas, pavios e o 5s). Depois use como REFORÇO, sem depender deles, as linhas de suporte e resistência traçadas pelo usuário (vindas do M15) e o Choppiness Index, se estiverem visíveis. A falta deles nunca impede o sinal.",
+        "Se a entrada for contra uma linha próxima (COMPRA sob resistência ou VENDA sobre suporte), ou o Choppiness estiver acima de 61.8, use forca FRACA e explique em riscos. Choppiness abaixo de 38.2 indica tendência, sem indicar direção. Linha respeitada a favor é confirmação. Nunca invente linhas ou valores que não consiga ler.",
+        "estrategia: uma frase curta sobre suporte, resistência e Choppiness, dizendo se estão a favor, contra ou não visíveis.",
         "No resumo, diga em uma frase o que o 5s mostrou e se confirma o M5.",
         "resumo: no máximo 3 frases curtas em português, dizendo o que decidiu.",
         "Responda APENAS em JSON:",
-        '{"sinal":"COMPRA"|"VENDA"|"NAO_ENTRAR","melhor_tempo":"M5"|"NENHUM","resumo":"...","par":"EUR/USD","forca":"FORTE"|"FRACA","riscos":"..."}',
+        '{"sinal":"COMPRA"|"VENDA"|"NAO_ENTRAR","melhor_tempo":"M5"|"NENHUM","resumo":"...","par":"EUR/USD","forca":"FORTE"|"FRACA","riscos":"...","estrategia":"..."}',
         "par: o nome do ativo escrito nos prints; deixe vazio se não der para ler."
       ].join("\n");
 
@@ -792,7 +795,7 @@
           (lastForca === "forte" ? "\n\n⭐ SINAL FORTE (ainda pode perder)" : "\n\n❔ SINAL FRACO: quase cara ou coroa. Só na demo") +
           "\n⚠️ Risco: " + String(parsed.riscos || "o preço pode virar na próxima vela.") + " Se errar, perde toda a entrada.";
         el.marketText.style.whiteSpace = "pre-line";
-        setSignals(sinal, melhorTempo, resumo + aviso + "\n\n🕒 " + bestTime(par));
+        setSignals(sinal, melhorTempo, resumo + aviso + (sinal === "NAO_ENTRAR" ? "" : "\n\n📐 Sua estratégia: " + String(parsed.estrategia || "não consegui ler.")) + "\n\n🕒 " + bestTime(par));
         pending = sinal !== "NAO_ENTRAR";
         hideStatus();
       } catch (err) {
